@@ -1,8 +1,21 @@
-clear;
-addpath(genpath('base/classifier/'));
-addpath(genpath('data/'))
-file_name = 'OPP';         %% 'OPP' | 'DSADS' | 'PAMAP'
-dim = 30;                  %% < 81
+function varargout = demo(x_src, y_src, x_tar, y_tar, dim)
+% Driver for cross-position / cross-dataset HAR transfer, mirroring demo.py.
+%
+% To switch methods, edit the single call in run_task() below, then run:
+%   demo_cross
+%
+% Calling demo() with no arguments runs the single standalone task below.
+
+ensure_paths();
+
+if nargin > 0
+    varargout{1} = normalize_acc(run_task(x_src, y_src, x_tar, y_tar, dim));
+    return;
+end
+
+rng(0);
+file_name = 'DSADS';         %% 'OPP' | 'DSADS' | 'PAMAP'
+dim = 30;                    %% < 81
 %% Use i and j to denote the different body positions in each dataset
 % 'DSADS', 2, 3;   % RA  -> LA
 % 'DSADS', 4, 5;   % RL  -> LL
@@ -14,8 +27,8 @@ dim = 30;                  %% < 81
 % 'OPP',   2, 1;   % RUA -> T
 
 
-for i = 2 : 2             
-    for j = 1 : 1
+for i = 2 : 2
+    for j = 3 : 3
         if i == j
             continue;
         end
@@ -31,51 +44,97 @@ for i = 2 : 2
             y_src = r_source_domain(:,end);
             x_tar = r_target_domain(:,1:end - 1);
             y_tar = r_target_domain(:,end);
-%               
+%
             x_src = zscore(x_src);
             x_tar = zscore(x_tar);
 
-            acc_stl = STL(x_src,y_src,x_tar,y_tar,dim);
-            fprintf('Acc: %.2f\n',acc_stl);
-
-            
-            %TCA
-            % Options for TCA (intra-class transfer in STL)
-            % tca_options = [];                   %my_change
-            % tca_options.lambda      = 0.1;      %my_change
-            % tca_options.dim         = dim;      %my_change
-            % tca_options.kernel_type = 'primal'; %my_change  % 'primal' | 'linear' | 'rbf'
-            % tca_options.gamma       = 0.1;      %my_change   % only used by the 'rbf' kernel
-            % 
-            % [x_src_tca, x_tar_tca] = TCA(x_src, x_tar, tca_options);
-            % [y_pred_tca, acc_tca] = jdknn(x_src_tca, y_src, x_tar_tca, y_tar, 1);
-            % fprintf('TCA + 1NN Acc: %.2f%%\n', acc_tca * 100);
-
-
-            %dapca
-            % [~, ~, x_src_dapca, x_tar_dapca] = DAPCA(x_src, y_src, x_tar, dim);
-            % 
-            % learner = templateSVM('KernelFunction', 'linear', 'Standardize', false);
-            % model = fitcecoc(x_src_dapca, y_src, 'Learners', learner);
-            % y_pred_dapca = predict(model, x_tar_dapca);
-            % 
-            % acc_dapca = mean(y_pred_dapca == y_tar) * 100;
-            % fprintf('DAPCA Acc: %.2f\n', acc_dapca);
-            %dapca
-
-            % x_src_coral = CORAL(x_src, x_tar);
-            % 
-            % learner = templateSVM('KernelFunction','linear','Standardize',false);
-            % model = fitcecoc(x_src_coral, y_src, 'Learners', learner);
-            % 
-            % y_pred_coral = predict(model, x_tar);
-            % acc_coral = mean(y_pred_coral == y_tar) * 100;
-            % 
-            % fprintf('CORAL Acc: %.2f\n', acc_coral);
-
-           
+            acc = normalize_acc(run_task(x_src, y_src, x_tar, y_tar, dim));
+            fprintf('Acc: %.2f\n', acc);
+            if nargout > 0
+                varargout{1} = acc;
+            end
 
     end
+end
+end
+
+
+function acc = run_task(x_src, y_src, x_tar, y_tar, dim)
+% ---- driver: edit this call to switch methods (accuracy in %) --------
+
+    acc = STL(x_src, y_src, x_tar, y_tar, dim) * 100;
+
+    % % TCA + 1NN
+    % tca_options = [];
+    % tca_options.lambda      = 0.1;
+    % tca_options.dim         = dim;
+    % tca_options.kernel_type = 'primal'; % 'primal' | 'linear' | 'rbf'
+    % tca_options.gamma       = 0.1;      % only used by the 'rbf' kernel
+    % [x_src_tca, x_tar_tca] = TCA(x_src, x_tar, tca_options);
+    % [~, acc] = jdknn(x_src_tca, y_src, x_tar_tca, y_tar, 1);
+    % acc = acc * 100;
+
+    % % DAPCA + Linear SVM
+    % [~, ~, x_src_dapca, x_tar_dapca] = DAPCA(x_src, y_src, x_tar, dim);
+    % learner = templateSVM('KernelFunction', 'linear', 'Standardize', false);
+    % model = fitcecoc(x_src_dapca, y_src, 'Learners', learner);
+    % y_pred_dapca = predict(model, x_tar_dapca);
+    % acc = mean(y_pred_dapca == y_tar) * 100;
+
+    % % CORAL + 1NN (root CORAL.m)
+    % [acc, ~, ~] = CORAL(x_src, y_src, x_tar, y_tar);
+    % acc = acc * 100;
+
+    % % CORAL + SVM
+    % acc = CORAL_SVM(x_src, y_src, x_tar, y_tar);
+
+    % % GFK + 1NN (requires dim <= 40, i.e. <= 0.5 * n_feature)
+    % acc = GFK(x_src, y_src, x_tar, y_tar, dim) * 100;
+
+    % % JCSL
+    % acc = JCSL(x_src, y_src, x_tar, y_tar, dim);
+
+    % % DMDAJFR (ignores dim)
+    % acc = DMDAJFR(x_src, y_src, x_tar, y_tar, dim) * 100;
+
+    % % Subspace Alignment (ignores dim)
+    % acc = Subspace_Alignment(x_src, y_src, x_tar, y_tar);
+
+end
+
+
+function acc = normalize_acc(acc)
+% Convert [0, 1] fractional accuracy to [0, 100] percentage if needed.
+    if acc <= 1
+        acc = acc * 100;
+    end
+end
+
+
+function ensure_paths()
+% Put this repo's helper folders at the front of the MATLAB path once.
+    persistent configured_root
+    root_dir = fileparts(mfilename('fullpath'));
+    if strcmp(configured_root, root_dir) && startsWith(which('jdknn'), root_dir)
+        return;
+    end
+    subfolders = { ...
+        'base', ...
+        fullfile('base', 'classifier'), ...
+        fullfile('base', 'preprocess'), ...
+        'data', ...
+        'DMDAJFR_method', ...
+        'DA_SA', ...
+        fullfile('libsvm-3.37', 'matlab') ...
+    };
+    addpath(root_dir, '-begin');
+    for k = 1 : numel(subfolders)
+        folder = fullfile(root_dir, subfolders{k});
+        if isfolder(folder)
+            addpath(folder, '-begin');
+        end
+    end
+    configured_root = root_dir;
 end
 
 
