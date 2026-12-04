@@ -49,7 +49,7 @@
 %function [accuracy_na_nn,accuracy_sa_nn,accuracy_na_svm,accuracy_sa_svm] = Subspace_Alignment(Source_Data,Target_Data,Source_label,Target_label,Xs,Xt)
 
 %my edit start
-function accuracy_sa_svm = Subspace_Alignment(Source_Data, Source_label, Target_Data, Target_label)
+function accuracy_sa_nn = Subspace_Alignment(Source_Data, Source_label, Target_Data, Target_label)
 
 Source_Data  = double(Source_Data);
 Target_Data  = double(Target_Data);

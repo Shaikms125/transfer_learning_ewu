@@ -5,7 +5,9 @@ addpath('base/'); addpath(genpath('base/classifier/')); addpath(genpath('data/')
 dim = 30;
 
 % method = @(xs,ys,xt,yt) DAPCA(xs,ys,xt,yt);
-method = @(xs,ys,xt,yt) dapca_1nn(xs,ys,xt,yt,dim);
+% method = @(xs,ys,xt,yt) dapca_1nn(xs,ys,xt,yt,dim);
+% method = @(xs,ys,xt,yt) tca_1nn(xs,ys,xt,yt,dim);
+method = @(xs,ys,xt,yt) Subspace_Alignment(xs,ys,xt,yt);
 
 within = {'DSADS',2,3; 'DSADS',4,5; 'OPP',2,4; 'OPP',3,5; ...
           'DSADS',2,1; 'PAMAP',1,2; 'OPP',3,1; 'OPP',2,1};
@@ -93,3 +95,14 @@ function acc = dapca_1nn(xs, ys, xt, yt, dim)
 [~, ~, xs_dapca, xt_dapca] = DAPCA(xs, ys, xt, dim);
 [~, acc] = jdknn(xs_dapca, ys, xt_dapca, yt, 1);
 end
+
+function acc = tca_1nn(xs, ys, xt, yt, dim)
+tca_options.lambda      = 0.1;
+tca_options.dim         = dim;
+tca_options.kernel_type = 'primal';  % 'primal' | 'linear' | 'rbf'
+tca_options.gamma       = 0.1;       % required field in TCA.m even for 'primal'
+
+[xs_tca, xt_tca] = TCA(xs, xt, tca_options);
+[~, acc] = jdknn(xs_tca, ys, xt_tca, yt, 1);
+end
+

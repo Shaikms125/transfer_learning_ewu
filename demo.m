@@ -28,20 +28,6 @@ for i = i0 : i0
             acc_stl = method(x_src,y_src,x_tar,y_tar);
             fprintf('Acc: %.2f\n',acc_stl);
 
-            
-            %TCA
-            % Options for TCA (intra-class transfer in STL)
-            % tca_options = [];                   %my_change
-            % tca_options.lambda      = 0.1;      %my_change
-            % tca_options.dim         = dim;      %my_change
-            % tca_options.kernel_type = 'primal'; %my_change  % 'primal' | 'linear' | 'rbf'
-            % tca_options.gamma       = 0.1;      %my_change   % only used by the 'rbf' kernel
-            % 
-            % [x_src_tca, x_tar_tca] = TCA(x_src, x_tar, tca_options);
-            % [y_pred_tca, acc_tca] = jdknn(x_src_tca, y_src, x_tar_tca, y_tar, 1);
-            % fprintf('TCA + 1NN Acc: %.2f%%\n', acc_tca * 100);
-
-
             %dapca
             % [~, ~, x_src_dapca, x_tar_dapca] = DAPCA(x_src, y_src, x_tar, dim);
             % 
