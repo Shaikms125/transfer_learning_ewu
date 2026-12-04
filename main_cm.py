@@ -178,20 +178,13 @@ import tempfile, sys
 from pathlib import Path
 
 # --- swap methods by editing ONLY this function -------------------------------
-def run_task(X_s, y_s, X_t, y_t):
-    # Method A: VBGMM-OT (current)
-    # return VerdictFGW(CURRENT_PARAMS).fit_predict(X_s, y_s, X_t, y_t)
+# def run_task(X_s, y_s, X_t, y_t):
+#     # Method A: VBGMM-OT (current)
+#     return VerdictFGW(CURRENT_PARAMS).fit_predict(X_s, y_s, X_t, y_t)
 
-    # Method B: SOT (comment out A, uncomment this)
-    sys.path.insert(0, str(Path(__file__).resolve().parent / "transferlearning/code/traditional/sot"))
-    from SOT import SOT
-    with tempfile.TemporaryDirectory() as d:
-        p = lambda f: os.path.join(d, f)
-        sot = SOT(root_dir=d + os.sep, d=200, reg_e=0.1, reg_cl=0.1, reg_ce=0.1)
-        pred, _ = sot.fit_predict(StandardScaler().fit_transform(X_s), y_s,
-                                  StandardScaler().fit_transform(X_t), y_t,
-                                  p('s.json'), 'src', p('t.json'), p('t.joblib'), 'tar')
-    return np.asarray(pred).astype(int)
+def run_task(X_s, y_s, X_t, y_t):
+    #SOT
+    return
 
 def main():
     print("=" * 65)
