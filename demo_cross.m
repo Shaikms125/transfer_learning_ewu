@@ -1,154 +1,95 @@
-%% Run all tasks through demo.m (mirroring run_all_tasks.py).
-%
-% Change the method in run_task() inside demo.m, then run:  demo_cross
-% Change dims below to test a single dimension (e.g. 30) or sweep multiple
-% dimensions (e.g. [10, 20, 30, 40]).
-% Each task is shuffled with a fixed seed, so every method/dim gets the same data.
-
 clear;
+addpath(genpath('base/classifier/')); addpath(genpath('data/'))
+addpath('base/'); addpath(genpath('base/classifier/')); addpath(genpath('data/'))
 
-dims = [30];   % e.g. 30 or [10, 20, 30, 40] (< 81; <= 40 for GFK)
-assert(~isempty(dims) && all(dims >= 1 & dims < 81 & floor(dims) == dims), ...
-    'dims must contain positive integers < 81.');
+dim = 30;
 
-repo_dir = fileparts(mfilename('fullpath'));
-if isempty(repo_dir)
-    repo_dir = pwd;
-end
-addpath(repo_dir, '-begin');
-addpath(fullfile(repo_dir, 'data'), '-begin');
+% method = @(xs,ys,xt,yt) DAPCA(xs,ys,xt,yt);
+method = @(xs,ys,xt,yt) dapca_1nn(xs,ys,xt,yt,dim);
 
-% Within-dataset tasks: {dataset, src_pos, tar_pos, task_name}
-within_tasks = { ...
-    'DSADS', 2, 3, 'DSADS RA->LA'; ...
-    'DSADS', 4, 5, 'DSADS RL->LL'; ...
-    'OPP',   2, 4, 'OPP RUA->LUA'; ...
-    'OPP',   3, 5, 'OPP RLA->LLA'; ...
-    'DSADS', 2, 1, 'DSADS RA->T'; ...
-    'PAMAP', 1, 2, 'PAMAP H->C'; ...
-    'OPP',   3, 1, 'OPP RLA->T'; ...
-    'OPP',   2, 1, 'OPP RUA->T' ...
-};
+within = {'DSADS',2,3; 'DSADS',4,5; 'OPP',2,4; 'OPP',3,5; ...
+          'DSADS',2,1; 'PAMAP',1,2; 'OPP',3,1; 'OPP',2,1};
+cross  = {'PAMAP','OPP',2,1; 'DSADS','PAMAP',1,2; 'OPP','DSADS',1,1};
 
-% Cross-dataset tasks (position 1 of each dataset): {src_dataset, tar_dataset, src_pos, tar_pos, task_name}
-cross_tasks = { ...
-    'PAMAP', 'OPP',   1, 1, 'PAMAP2->OPP T->T'; ...
-    'DSADS', 'PAMAP', 1, 1, 'DSADS->PAMAP T->T'; ...
-    'OPP',   'DSADS', 1, 1, 'OPP->DSADS T->T' ...
-};
-
-% Load all datasets once and build the 11-task list
-cache = struct();
-num_within = size(within_tasks, 1);
-num_cross  = size(cross_tasks, 1);
-num_tasks  = num_within + num_cross;
-all_tasks  = cell(num_tasks, 3);
-
-for k = 1 : num_within
-    ds = within_tasks{k, 1};
-    [src_dom, cache] = extract_domain(cache, repo_dir, 'within', ds, within_tasks{k, 2});
-    [tar_dom, cache] = extract_domain(cache, repo_dir, 'within', ds, within_tasks{k, 3});
-    all_tasks(k, :) = {src_dom, tar_dom, within_tasks{k, 4}};
-end
-
-for k = 1 : num_cross
-    [src_dom, cache] = extract_domain(cache, repo_dir, 'cross', cross_tasks{k, 1}, cross_tasks{k, 3});
-    [tar_dom, cache] = extract_domain(cache, repo_dir, 'cross', cross_tasks{k, 2}, cross_tasks{k, 4});
-    all_tasks(num_within + k, :) = {src_dom, tar_dom, cross_tasks{k, 5}};
-end
-
-% Pre-shuffle and z-score each task with its fixed seed
-prepared = cell(num_tasks, 5);
-for number = 1 : num_tasks
-    src_domain = all_tasks{number, 1};
-    tar_domain = all_tasks{number, 2};
-    rng(number);  % same shuffle for this task on every run
-    seq1 = randperm(size(src_domain, 1));
-    seq2 = randperm(size(tar_domain, 1));
-    src = src_domain(seq1, :);
-    tar = tar_domain(seq2, :);
-    prepared{number, 1} = zscore(src(:, 1:end - 1));
-    prepared{number, 2} = src(:, end);
-    prepared{number, 3} = zscore(tar(:, 1:end - 1));
-    prepared{number, 4} = tar(:, end);
-    prepared{number, 5} = all_tasks{number, 3};
-end
-
-% Run all tasks across all requested dimensions via demo.m
-num_dims = numel(dims);
-results = zeros(num_tasks, num_dims);
-
-for d_idx = 1 : num_dims
-    dim = dims(d_idx);
-    fprintf('\n=== dim = %d ===\n', dim);
-    for number = 1 : num_tasks
-        rng(number);  % keep method-internal RNG reproducible across dims/runs
-        acc = demo(prepared{number, 1}, prepared{number, 2}, ...
-                   prepared{number, 3}, prepared{number, 4}, dim);
-        results(number, d_idx) = round(acc, 2);
-        fprintf('%-18s Acc: %.2f\n', prepared{number, 5}, results(number, d_idx));
+res = zeros(11,1);
+for t = 1:11
+    if t <= 8      % ---- within-dataset: reuse demo.m ----
+        file_name = within{t,1}; i0 = within{t,2}; j0 = within{t,3};
+        fprintf('Task %d: %s %d->%d\n', t, file_name, i0, j0);
+        demo;
+    else           % ---- cross-dataset: your existing code ----
+        [file_name, file_name2, i, j] = cross{t-8,:};
+        fprintf('Task %d: %s(%d) -> %s(%d)\n', t, file_name, i, file_name2, j);
+        src_domain = load_data(file_name,i);
+        tar_domain = load_data(file_name2,j);
+        seq1 = randperm(size(src_domain,1));
+        seq2 = randperm(size(tar_domain,1));
+        src_domain = src_domain(seq1,:);  tar_domain = tar_domain(seq2,:);
+        x_src = zscore(src_domain(:,1:end-1));  y_src = src_domain(:,end);
+        x_tar = zscore(tar_domain(:,1:end-1));  y_tar = tar_domain(:,end);
+        acc_stl = method(x_src,y_src,x_tar,y_tar);
+        fprintf('Acc: %.2f\n',acc_stl);
     end
-    fprintf('Mean (dim=%d):     %.2f\n', dim, mean(results(:, d_idx)));
+    res(t) = acc_stl;
 end
 
-% Save CSV (Task,Accuracy for single dim; Task,dim_<d>... for multiple dims)
-task_names = prepared(:, 5);
-if num_dims == 1
-    T = table(task_names, results(:, 1), 'VariableNames', {'Task', 'Accuracy'});
-else
-    dim_cols = arrayfun(@(d) sprintf('dim_%d', d), dims, 'UniformOutput', false);
-    dim_cols = matlab.lang.makeUniqueStrings(dim_cols);
-    T = array2table(results, 'VariableNames', dim_cols);
-    T = addvars(T, task_names, 'Before', 1, 'NewVariableNames', 'Task');
-    fprintf('\n=== Summary ===\n');
-    disp(T);
+disp(table((1:11)', res, 'VariableNames', {'Task','Acc'}))
+
+function [src_domain] = load_data(file_name,src_index)
+data = []; 
+col_sets = {[1:81],[82:162],[163:243],[244:324],[325:405]};
+src_set = col_sets{src_index};
+%tar_set = col_sets{tar_index};
+switch(file_name)
+    case 'DSADS'
+        load('data/cross_dsads.mat');
+        data = data_dsads;
+        % index = data(:,end - 1) == 1 | data(:,end - 1) == 2 | data(:,end - 1) == 3 ...
+        % | data(:,end - 1) == 4 | data(:,end - 1) == 5 | data(:,end - 1) == 6 ...
+        % | data(:,end - 1) == 7 | data(:,end - 1) == 9 | data(:,end - 1) == 12 ...
+        % | data(:,end - 1) == 18;
+        % % Original filter kept only selected activity IDs.
+
+        index = true(size(data,1),1); %my_change: keep all DSADS rows
+
+        %src_domain = data(index,[src_set,end - 1]);
+        %tar_domain = data(index,[tar_set,end - 1]);
+        data = data(index,:); %my_change
+        src_domain = data(:,[src_set,end]); %my_change
+    case 'OPP'
+        load('data/cross_opp.mat');
+        
+        % index = data_opp_loco(:,end) ~= 4;
+        % Original filter excluded subject 4 because the last column is the subject ID.
+        index = true(size(data_opp,1),1); %my_change: keep all OPP rows and subjects
+
+        data = data_opp(index,:); %my_change
+
+        %data = feature_norm(index,:);
+        
+        %src_domain = data(:,[src_set,end - 2]);
+        %tar_domain = data(:,[tar_set,end - 2]);
+        src_domain = data(:,[src_set,end]); %my_change
+    case 'PAMAP'
+        load('data/cross_pamap.mat');
+        data = data_pamap;
+        % index = data(:,end - 1) == 1 | data(:,end - 1) == 2 | data(:,end - 1) == 3 ...
+        % | data(:,end - 1) == 4 | data(:,end - 1) == 5 | data(:,end - 1) == 6 ...
+        % | data(:,end - 1) == 7 | data(:,end - 1) == 9 | data(:,end - 1) == 12 ...
+        % | data(:,end - 1) == 13;
+
+        % Original filter kept only selected activity IDs.
+        index = true(size(data,1),1); %my_change: keep all PAMAP rows
+
+        %src_domain = data(index,[src_set,end - 1]);
+        %tar_domain = data(index,[tar_set,end - 1]);
+        pamap_to_common = [4 3 1 2];
+        data(:,end) = pamap_to_common(data(:,end)); %my_change
+        src_domain = data(:,[src_set,end]); %my_change
+end
 end
 
-out_csv = fullfile(repo_dir, 'results_demo_matlab.csv');
-writetable(T, out_csv);
-fprintf('Saved results to %s\n', out_csv);
-
-
-function [domain, cache] = extract_domain(cache, repo_dir, kind, file_name, pos_index)
-% Load and cache dataset matrix, then slice one body-position (81 features + label).
-    col_sets = {[1:81], [82:162], [163:243], [244:324], [325:405]};
-    pos_set = col_sets{pos_index};
-    cache_key = [kind '_' file_name];
-
-    if ~isfield(cache, cache_key)
-        switch cache_key
-            case 'within_DSADS'
-                s = load(fullfile(repo_dir, 'data', 'dsads.mat'), 'data_dsads');
-                mat = s.data_dsads;
-                label_col = size(mat, 2) - 1;
-            case 'within_OPP'
-                s = load(fullfile(repo_dir, 'data', 'opp_loco.mat'), 'data_opp_loco');
-                mat = s.data_opp_loco;
-                label_col = size(mat, 2) - 2;
-            case 'within_PAMAP'
-                s = load(fullfile(repo_dir, 'data', 'pamap.mat'), 'data_pamap');
-                mat = s.data_pamap;
-                label_col = size(mat, 2) - 1;
-            case 'cross_DSADS'
-                s = load(fullfile(repo_dir, 'data', 'cross_dsads.mat'), 'data_dsads');
-                mat = s.data_dsads;
-                label_col = size(mat, 2);
-            case 'cross_OPP'
-                s = load(fullfile(repo_dir, 'data', 'cross_opp.mat'), 'data_opp');
-                mat = s.data_opp;
-                label_col = size(mat, 2);
-            case 'cross_PAMAP'
-                s = load(fullfile(repo_dir, 'data', 'cross_pamap.mat'), 'data_pamap');
-                mat = s.data_pamap;
-                pamap_to_common = [4 3 1 2];
-                mat(:, end) = pamap_to_common(mat(:, end));
-                label_col = size(mat, 2);
-            otherwise
-                error('Unsupported dataset spec: %s', cache_key);
-        end
-        cache.(cache_key) = struct('data', mat, 'label_col', label_col);
-    end
-
-    entry = cache.(cache_key);
-    domain = entry.data(:, [pos_set, entry.label_col]);
+function acc = dapca_1nn(xs, ys, xt, yt, dim)
+[~, ~, xs_dapca, xt_dapca] = DAPCA(xs, ys, xt, dim);
+[~, acc] = jdknn(xs_dapca, ys, xt_dapca, yt, 1);
 end
